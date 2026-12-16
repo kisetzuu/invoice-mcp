@@ -74,6 +74,7 @@ def get_overdue_invoices(days: int = 30) -> dict:
         ).fetchall()
     invoices = [dict(r) for r in rows]
     return {
+        "currency": "PHP",
         "min_days_overdue": days,
         "count": len(invoices),
         "total_amount": round(sum(r["amount"] for r in invoices), 2),
@@ -114,7 +115,7 @@ def summarize_account(account_id: int) -> dict:
             "SELECT note, created_at FROM tasks WHERE account_id = ? ORDER BY id DESC LIMIT 5",
             (account_id,),
         ).fetchall()
-    return {**dict(acct), **dict(totals), "recent_tasks": [dict(t) for t in tasks]}
+    return {**dict(acct), "currency": "PHP", **dict(totals), "recent_tasks": [dict(t) for t in tasks]}
 
 
 # --------------------------------------------------------------- write tool
@@ -130,7 +131,8 @@ def create_followup_task(account_id: int, note: str) -> dict:
     """Log a follow-up task for an account, e.g. "Call about 75-day overdue invoice".
 
     This WRITES to the database. Only call it when the user explicitly asks to
-    create a task or follow-up. `note` must be 5-500 characters.
+    create a task or follow-up. `note` must be 5-500 characters. Write any
+    amounts in PHP (e.g. "PHP 12,500"), never "$".
     """
     note = note.strip()
     if not 5 <= len(note) <= 500:
