@@ -7,6 +7,7 @@ A small MCP server that lets AI assistants (Claude, Copilot Studio) check overdu
 | Tool | Type | What it does |
 |---|---|---|
 | `get_overdue_invoices(days)` | Read-only | Unpaid invoices more than `days` past due |
+| `find_account(name)` | Read-only | Look up an account's id by part of its name |
 | `summarize_account(account_id)` | Read-only | Contact, totals, overdue amount, recent tasks |
 | `create_followup_task(account_id, note)` | Write | Logs a follow-up task |
 
@@ -46,6 +47,7 @@ Each client then called `create_followup_task`. Both tasks were confirmed by rea
 - **Hints don't enforce; server code does.** Copilot wrote "$12,500" even though the server instructions say amounts are in PHP. Adding `"currency": "PHP"` to the read results and a line to the write tool's description wasn't enough: Copilot wrote "$9,800" in its next task. The fix that holds is a check in the server: `create_followup_task` now rejects any note containing "$" with an error telling the model to write amounts in PHP. The model reads the error and retries, the same way it recovers from `days=999`.
 - **An agent will go around the server if it can.** While the server was stopped, Copilot answered by reading `invoices.db` and `seed_db.py` straight from the workspace. That skips the read-only connection, the input checks, and the task-shaped tools. Those protections only apply when the server is the *only* way to reach the data, so in production the database lives somewhere the agent can't open directly.
 - **Check writes against the data.** A model saying "task created" is not proof. Read the database to confirm it.
+- **Real clients find gaps that scripted tests miss.** Asked to create a task for Sunset Villas, Copilot couldn't find its id: the only way to look up a name was `get_overdue_invoices`, and Sunset Villas isn't overdue. Copilot asked for the id instead of guessing, and the gap was closed with a `find_account(name)` read tool.
 
 ---
 
@@ -137,7 +139,7 @@ Your endpoint: `https://<app-url>/mcp`. Every request must send header `x-api-ke
 2. **Tools → Add a tool → Model Context Protocol** (MCP onboarding wizard).
 3. Server URL: `https://<app-url>/mcp`
 4. Authentication: **API key**, header name `x-api-key`, value = your key.
-5. Add the server → the 3 tools appear automatically.
+5. Add the server → the 4 tools appear automatically.
 6. Test: *"Which accounts are 60+ days overdue?"* → check the **activity map** to see which tool ran.
 
 ## 7. Connect the same server to Claude

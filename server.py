@@ -1,4 +1,4 @@
-"""Invoice MCP server: 3 task-shaped tools over a small SQLite database.
+"""Invoice MCP server: 4 task-shaped tools over a small SQLite database.
 
 Run locally:   python server.py
 Endpoint:      http://localhost:8000/mcp   (Streamable HTTP)
@@ -83,6 +83,32 @@ def get_overdue_invoices(days: int = 30) -> dict:
 
 
 @mcp.tool(
+    title="Find account",
+    annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+)
+def find_account(name: str) -> dict:
+    """Find accounts whose name contains `name` (case-insensitive) and return their ids.
+
+    Use this to get an account_id when the user names a customer or account,
+    whether or not it has overdue invoices. `name` must be 2-100 characters.
+    """
+    name = name.strip()
+    if not 2 <= len(name) <= 100:
+        raise ToolError("name must be between 2 and 100 characters")
+    # Escape LIKE wildcards so the input is matched literally.
+    pattern = "%" + name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    with _connect(read_only=True) as con:
+        rows = con.execute(
+            "SELECT id AS account_id, name, region FROM accounts "
+            "WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT 10",
+            (pattern,),
+        ).fetchall()
+    if not rows:
+        raise ToolError(f"No account name contains '{name}'. Check the spelling or try a shorter part of the name.")
+    return {"count": len(rows), "accounts": [dict(r) for r in rows]}
+
+
+@mcp.tool(
     title="Summarize account",
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
 )
@@ -91,7 +117,7 @@ def summarize_account(account_id: int) -> dict:
     and the latest follow-up tasks.
 
     Use this when the user asks about a specific customer or account. If you only
-    know the account name, call get_overdue_invoices first to find its account_id.
+    know the account name, call find_account first to get its account_id.
     """
     today = date.today().isoformat()
     with _connect(read_only=True) as con:

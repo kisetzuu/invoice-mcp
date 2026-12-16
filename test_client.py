@@ -34,6 +34,9 @@ async def main() -> None:
         print("\n== get_overdue_invoices(days=60) ==")
         show(await client.call_tool("get_overdue_invoices", {"days": 60}))
 
+        print("\n== find_account(name='sunset') ==")
+        show(await client.call_tool("find_account", {"name": "sunset"}))
+
         print("\n== create_followup_task(account_id=2, ...) ==")
         show(await client.call_tool(
             "create_followup_task",
