@@ -20,6 +20,33 @@ A small MCP server that lets AI assistants (Claude, Copilot Studio) check overdu
 - **Stateless Streamable HTTP.** Matches the 2026-07-28 MCP spec — any instance can serve any request, so it scales on serverless hosting.
 - **API key auth** for remote hosting (swap for Entra ID / OAuth in production).
 
+## Demo: one server, two AI clients
+
+Claude Code and GitHub Copilot (VS Code, Agent mode) were both connected to the same local server at `http://127.0.0.1:8000/mcp`, and each was asked:
+
+> Which accounts are more than 60 days overdue? Create a follow-up task for …
+
+Both called `get_overdue_invoices(days=60)` and got the same answer. With freshly seeded data these numbers are always the same, because `seed_db.py` sets due dates relative to the day you run it:
+
+| Account | Amount (PHP) | Days overdue |
+|---|---|---|
+| Pine Ridge Community | 30,000 | 120 |
+| Lakeside HOA | 12,500 | 75 |
+| Harbor View Condos | 9,800 | 65 |
+
+Each client then called `create_followup_task`. Both tasks were confirmed by reading `invoices.db` directly, not just taken from the model's reply:
+
+| Task | Written by | Account | Note the model wrote |
+|---|---|---|---|
+| #1 | Claude Code | Pine Ridge Community | "Call about invoice #4 (PHP 30,000.00, due 2026-08-18), now 120 days overdue. Confirm payment status and agree on a payment date." |
+| #2 | GitHub Copilot | Lakeside HOA | "Follow up on invoice 1 for $12,500, 75 days overdue (due 2026-10-02)." |
+
+### What the demo showed
+
+- **Server instructions are hints; tool results carry more weight.** Copilot wrote "$12,500" even though the server instructions say amounts are in PHP. The fix: every read tool now returns `"currency": "PHP"` next to the amounts, and the write tool's description says to write amounts in PHP.
+- **An agent will go around the server if it can.** While the server was stopped, Copilot answered by reading `invoices.db` and `seed_db.py` straight from the workspace. That skips the read-only connection, the input checks, and the task-shaped tools. Those protections only apply when the server is the *only* way to reach the data, so in production the database lives somewhere the agent can't open directly.
+- **Check writes against the data.** A model saying "task created" is not proof. Read the database to confirm it.
+
 ---
 
 ## 1. Run it locally
@@ -59,12 +86,19 @@ npx @modelcontextprotocol/inspector
 ```
 Set transport to **Streamable HTTP**, URL `http://127.0.0.1:8000/mcp`, click **Connect → Tools → List Tools**, then run each tool.
 
-## 3. Connect to Claude Code
+## 3. Connect to Claude Code and GitHub Copilot
 
 ```bash
 claude mcp add --transport http invoices http://127.0.0.1:8000/mcp
 ```
 Then ask Claude Code: *"Which accounts are more than 60 days overdue? Create a follow-up task for the biggest one."*
+
+**GitHub Copilot (VS Code):** the repo includes `.vscode/mcp.json`, which points at the local server.
+1. Open `.vscode/mcp.json` and click **Start** above `"invoices"`. It should change to **Running**.
+2. In Copilot Chat, switch the mode from **Ask** to **Agent**. Ask mode can't call MCP tools.
+3. Ask the same question. Approve `create_followup_task` when VS Code asks.
+
+> If Copilot says *"The selected model is not available in this session"*, pick a model your Copilot plan includes from the model picker.
 
 > Claude.ai / Claude Desktop **custom connectors** connect from Anthropic's cloud, so they need a public HTTPS URL — use the Azure deployment in step 5.
 
