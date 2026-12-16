@@ -132,11 +132,13 @@ def create_followup_task(account_id: int, note: str) -> dict:
 
     This WRITES to the database. Only call it when the user explicitly asks to
     create a task or follow-up. `note` must be 5-500 characters. Write any
-    amounts in PHP (e.g. "PHP 12,500"), never "$".
+    amounts in PHP (e.g. "PHP 12,500"); notes containing "$" are rejected.
     """
     note = note.strip()
     if not 5 <= len(note) <= 500:
         raise ToolError("note must be between 5 and 500 characters")
+    if "$" in note:
+        raise ToolError('Amounts are in PHP: write "PHP 9,800", not "$9,800". Rewrite the note and retry.')
     with _connect(read_only=False) as con:
         if con.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone() is None:
             raise ToolError(f"No account with id {account_id}")

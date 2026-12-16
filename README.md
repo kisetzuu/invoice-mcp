@@ -43,7 +43,7 @@ Each client then called `create_followup_task`. Both tasks were confirmed by rea
 
 ### What the demo showed
 
-- **Server instructions are hints; tool results carry more weight.** Copilot wrote "$12,500" even though the server instructions say amounts are in PHP. The fix: every read tool now returns `"currency": "PHP"` next to the amounts, and the write tool's description says to write amounts in PHP.
+- **Hints don't enforce; server code does.** Copilot wrote "$12,500" even though the server instructions say amounts are in PHP. Adding `"currency": "PHP"` to the read results and a line to the write tool's description wasn't enough: Copilot wrote "$9,800" in its next task. The fix that holds is a check in the server: `create_followup_task` now rejects any note containing "$" with an error telling the model to write amounts in PHP. The model reads the error and retries, the same way it recovers from `days=999`.
 - **An agent will go around the server if it can.** While the server was stopped, Copilot answered by reading `invoices.db` and `seed_db.py` straight from the workspace. That skips the read-only connection, the input checks, and the task-shaped tools. Those protections only apply when the server is the *only* way to reach the data, so in production the database lives somewhere the agent can't open directly.
 - **Check writes against the data.** A model saying "task created" is not proof. Read the database to confirm it.
 
