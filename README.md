@@ -8,6 +8,7 @@ A small MCP server that lets AI assistants (Claude, Copilot Studio) check overdu
 |---|---|---|
 | `get_overdue_invoices(days)` | Read-only | Unpaid invoices more than `days` past due |
 | `find_account(name)` | Read-only | Look up an account's id by part of its name |
+| `get_accounts_by_region(region)` | Read-only | Accounts in a region (case-insensitive) |
 | `summarize_account(account_id)` | Read-only | Contact, totals, overdue amount, recent tasks |
 | `create_followup_task(account_id, note)` | Write | Logs a follow-up task |
 
@@ -139,7 +140,7 @@ Your endpoint: `https://<app-url>/mcp`. Every request must send header `x-api-ke
 2. **Tools → Add a tool → Model Context Protocol** (MCP onboarding wizard).
 3. Server URL: `https://<app-url>/mcp`
 4. Authentication: **API key**, header name `x-api-key`, value = your key.
-5. Add the server → the 4 tools appear automatically.
+5. Add the server → the 5 tools appear automatically.
 6. Test: *"Which accounts are 60+ days overdue?"* → check the **activity map** to see which tool ran.
 
 ## 7. Connect the same server to Claude

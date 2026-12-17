@@ -37,6 +37,9 @@ async def main() -> None:
         print("\n== find_account(name='sunset') ==")
         show(await client.call_tool("find_account", {"name": "sunset"}))
 
+        print("\n== get_accounts_by_region(region='cebu') ==")
+        show(await client.call_tool("get_accounts_by_region", {"region": "cebu"}))
+
         print("\n== create_followup_task(account_id=2, ...) ==")
         show(await client.call_tool(
             "create_followup_task",

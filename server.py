@@ -1,4 +1,4 @@
-"""Invoice MCP server: 4 task-shaped tools over a small SQLite database.
+"""Invoice MCP server: 5 task-shaped tools over a small SQLite database.
 
 Run locally:   python server.py
 Endpoint:      http://localhost:8000/mcp   (Streamable HTTP)
@@ -105,6 +105,31 @@ def find_account(name: str) -> dict:
         ).fetchall()
     if not rows:
         raise ToolError(f"No account name contains '{name}'. Check the spelling or try a shorter part of the name.")
+    return {"count": len(rows), "accounts": [dict(r) for r in rows]}
+
+
+@mcp.tool(
+    title="Get accounts by region",
+    annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+)
+def get_accounts_by_region(region: str) -> dict:
+    """List all accounts in a region, e.g. "Cebu", "Manila" or "Davao".
+
+    Use this when the user asks which customers or accounts are in a city or
+    region. `region` must be 1-50 characters; matching ignores upper/lower case.
+    """
+    region = region.strip()
+    if not 1 <= len(region) <= 50:
+        raise ToolError("region must be between 1 and 50 characters, e.g. 'Cebu'")
+    with _connect(read_only=True) as con:
+        rows = con.execute(
+            "SELECT id AS account_id, name, region FROM accounts "
+            "WHERE region = ? COLLATE NOCASE ORDER BY name",
+            (region,),
+        ).fetchall()
+        if not rows:
+            known = [r[0] for r in con.execute("SELECT DISTINCT region FROM accounts ORDER BY region")]
+            raise ToolError(f"No accounts in region '{region}'. Known regions: {', '.join(known)}.")
     return {"count": len(rows), "accounts": [dict(r) for r in rows]}
 
 
